@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "VULNEX scanner worker: outbound-only, enforces its signed scope locally"
 license = "Apache-2.0"
 requires-python = ">=3.13"
-dependencies = ["httpx>=0.28", "vulnex-worker-protocol"]
+dependencies = ["httpx>=0.29.0", "vulnex-worker-protocol"]
 
 [project.scripts]
 vulnex-scanner = "vulnex_scanner.cli:main"
