@@ -4,9 +4,11 @@ import { requireSession } from '#lib/server/session.js';
 import {
 	can,
 	type AssetPage,
+	type ComplianceSummary,
 	type FindingSummary,
 	type IntelSource,
-	type ScanPage
+	type ScanPage,
+	type ScannerIntegration
 } from '#lib/types.js';
 import type { PageServerLoad } from './$types';
 
@@ -39,11 +41,13 @@ export const load: PageServerLoad = async ({ fetch, locals, url }) => {
 			throw e;
 		}
 	};
-	const [summary, assets, scans, intel] = await Promise.all([
+	const [summary, assets, scans, intel, integrations, compliance] = await Promise.all([
 		get<FindingSummary>('/api/v1/findings/summary', 'findings.read'),
 		get<AssetPage>('/api/v1/assets?limit=1', 'assets.read'),
 		get<ScanPage>('/api/v1/scans?limit=5', 'scans.read'),
-		get<{ sources: IntelSource[] }>('/api/v1/intel/sources', 'intel.read')
+		get<{ sources: IntelSource[] }>('/api/v1/intel/sources', 'intel.read'),
+		get<ScannerIntegration[]>('/api/v1/integrations', 'integrations.read'),
+		get<ComplianceSummary>('/api/v1/compliance/summary', 'compliance.read')
 	]);
 	return {
 		api: apiStatus,
@@ -51,6 +55,8 @@ export const load: PageServerLoad = async ({ fetch, locals, url }) => {
 		summary,
 		assetTotal: assets?.total ?? null,
 		scans,
-		intel: intel?.sources ?? null
+		intel: intel?.sources ?? null,
+		integrations,
+		compliance
 	};
 };

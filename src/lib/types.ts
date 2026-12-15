@@ -19,7 +19,15 @@ export type Permission =
 	| 'findings.work'
 	| 'findings.triage'
 	| 'findings.accept'
-	| 'intel.read';
+	| 'intel.read'
+	| 'integrations.read'
+	| 'integrations.manage'
+	| 'compliance.read'
+	| 'compliance.run'
+	| 'reports.read'
+	| 'reports.create'
+	| 'schedules.read'
+	| 'schedules.manage';
 
 export const ROLE_LABEL: Record<Role, string> = {
 	owner: 'Owner',
@@ -393,11 +401,15 @@ export interface FindingSummary {
 	by_band: Partial<Record<RiskBand, number>>;
 	by_confidence: Partial<Record<Confidence, number>>;
 	by_status: Partial<Record<FindingStatus, number>>;
+	by_engine?: Record<string, number>;
 	kev: number;
 	overdue: number;
 	unassigned: number;
 	not_observed: number;
 	active: number;
+	resolved_total?: number;
+	reopened_total?: number;
+	assets_assessed?: number;
 	mean_age_days: number;
 	opened_30d: number;
 	resolved_30d: number;
@@ -411,6 +423,154 @@ export interface FindingSummary {
 	}[];
 	trend_30d: { day: string; opened: number; resolved: number }[];
 	risk_model: string;
+}
+
+export type EngineKind = 'openvas' | 'wazuh' | 'openscap' | 'nuclei' | 'defectdojo';
+export type HealthState = 'healthy' | 'degraded' | 'unreachable' | 'unconfigured';
+
+export interface EngineCatalogItem {
+	kind: EngineKind;
+	display_name: string;
+	priority: number;
+	repository_url: string;
+	purpose: string;
+	capabilities: string[];
+	credential_fields: string[];
+	requires_endpoint_url: boolean;
+}
+
+export interface ScannerIntegration {
+	id: string;
+	engine: EngineKind;
+	name: string;
+	endpoint_url: string;
+	config: Record<string, unknown>;
+	credentials_configured: boolean;
+	enabled: boolean;
+	verify_tls: boolean;
+	timeout_seconds: number;
+	max_concurrent_scans: number;
+	rate_limit_rpm: number;
+	health_status: HealthState;
+	detected_version: string | null;
+	last_health_check_at: string | null;
+	last_health_error: string | null;
+	last_sync_at: string | null;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface ScanProfileItem {
+	id: string;
+	name: string;
+	description: string;
+	engine: 'builtin' | 'openvas' | 'wazuh' | 'openscap' | 'nuclei';
+	intensity: 'safe' | 'standard' | 'deep';
+	options: Record<string, unknown>;
+	timeout_seconds: number;
+	is_default: boolean;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface ScanScheduleItem {
+	id: string;
+	name: string;
+	scope_group_id: string;
+	scope_group_name: string;
+	asset_ids: string[];
+	engine: 'builtin' | 'openvas' | 'wazuh' | 'openscap' | 'nuclei';
+	integration_id: string | null;
+	profile_id: string | null;
+	cron_expression: string;
+	timezone: string;
+	enabled: boolean;
+	next_run_at: string | null;
+	last_run_at: string | null;
+	last_scan_id: string | null;
+	last_error: string | null;
+	created_at: string;
+	updated_at: string;
+}
+
+export type ComplianceFramework =
+	'cis' | 'nist_800_53' | 'nist_csf' | 'pci_dss' | 'iso_27001' | 'custom';
+
+export interface ComplianceSummary {
+	disclaimer: string;
+	total_assessments: number;
+	passed_controls: number;
+	failed_controls: number;
+	not_applicable_controls: number;
+	unknown_controls: number;
+	overall_pass_rate_percent: number | null;
+	by_framework: {
+		framework: ComplianceFramework;
+		assessments: number;
+		passed: number;
+		failed: number;
+		not_applicable: number;
+		unknown: number;
+		pass_rate_percent: number | null;
+	}[];
+	by_engine: Record<string, number>;
+}
+
+export interface ComplianceAssessment {
+	id: string;
+	asset_id: string | null;
+	integration_id: string | null;
+	source_engine: 'openscap' | 'wazuh';
+	framework: ComplianceFramework;
+	benchmark_name: string;
+	benchmark_version: string | null;
+	profile_name: string | null;
+	target_host: string;
+	status: string;
+	passed_count: number;
+	failed_count: number;
+	not_applicable_count: number;
+	unknown_count: number;
+	score_percent: number | null;
+	engine_version: string | null;
+	assessed_at: string;
+}
+
+export interface ComplianceControl {
+	id: string;
+	control_id: string;
+	title: string;
+	category: string;
+	status: 'passed' | 'failed' | 'not_applicable' | 'unknown';
+	severity: string;
+	description: string;
+	evidence: Record<string, unknown>;
+	remediation: string;
+	frameworks: string[];
+	references: string[];
+}
+
+export interface ComplianceAssessmentDetail extends ComplianceAssessment {
+	disclaimer: string;
+	controls: ComplianceControl[];
+}
+
+export type ReportType =
+	| 'full_vulnerability'
+	| 'executive_summary'
+	| 'technical_vulnerability'
+	| 'asset_specific'
+	| 'compliance_assessment'
+	| 'remediation_progress'
+	| 'historical_comparison';
+
+export interface ReportItem {
+	id: string;
+	title: string;
+	report_type: ReportType;
+	parameters: Record<string, unknown>;
+	summary: Record<string, unknown>;
+	created_at: string;
 }
 
 export interface IntelSource {

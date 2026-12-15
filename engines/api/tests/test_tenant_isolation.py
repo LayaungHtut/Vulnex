@@ -550,6 +550,314 @@ M7_PROBES: dict[tuple[str, str], Callable[[TestClient, Pair], None]] = {
     ("GET", "/api/v1/intel/cves/{cve_id}"): probe_intel("/api/v1/intel/cves/CVE-2024-6387"),
 }
 
+# ---- M9: scanner integrations, profiles, schedules, compliance, reports, scan compare ----
+
+
+def _a_integration(client: TestClient, p: Pair) -> str:
+    r = client.post(
+        "/api/v1/integrations",
+        headers=bearer(p.token_a),
+        json={"engine": "openvas", "name": "A OpenVAS", "endpoint_url": "https://openvas.a.test"},
+    )
+    assert r.status_code == 201, r.text
+    return str(r.json()["id"])
+
+
+def _a_profile(client: TestClient, p: Pair) -> str:
+    r = client.post(
+        "/api/v1/scan-profiles",
+        headers=bearer(p.token_a),
+        json={"name": "A Profile", "engine": "openvas", "intensity": "safe"},
+    )
+    assert r.status_code == 201, r.text
+    return str(r.json()["id"])
+
+
+def _a_schedule(client: TestClient, p: Pair) -> str:
+    d = a_data(client, p)
+    client.post(
+        f"/api/v1/scope-groups/{d.group}/authorization",
+        headers=bearer(p.token_a),
+        json={"statement": "authorized"},
+    )
+    r = client.post(
+        "/api/v1/scan-schedules",
+        headers=bearer(p.token_a),
+        json={
+            "name": "A Schedule",
+            "asset_ids": [d.asset],
+            "engine": "builtin",
+            "cron_expression": "0 2 * * 1",
+        },
+    )
+    assert r.status_code == 201, r.text
+    return str(r.json()["id"])
+
+
+def _a_assessment(client: TestClient, p: Pair) -> str:
+    arf = (
+        '<?xml version="1.0"?><Benchmark><title>A CIS</title>'
+        '<TestResult><rule-result idref="r1"><result>pass</result></rule-result>'
+        "</TestResult></Benchmark>"
+    )
+    r = client.post(
+        "/api/v1/compliance/import-arf",
+        headers=bearer(p.token_a),
+        json={"target_host": "10.9.0.5", "arf_xml": arf},
+    )
+    assert r.status_code == 201, r.text
+    return str(r.json()["id"])
+
+
+def _a_report(client: TestClient, p: Pair) -> str:
+    r = client.post(
+        "/api/v1/reports",
+        headers=bearer(p.token_a),
+        json={"report_type": "executive_summary", "title": "A Report"},
+    )
+    assert r.status_code == 201, r.text
+    return str(r.json()["id"])
+
+
+def probe_catalog(client: TestClient, p: Pair) -> None:
+    r = client.get("/api/v1/integrations/catalog", headers=bearer(p.token_b))
+    assert r.status_code == 200 and str(p.a.id) not in r.text
+
+
+def probe_list_integrations(client: TestClient, p: Pair) -> None:
+    iid = _a_integration(client, p)
+    r = client.get("/api/v1/integrations", headers=bearer(p.token_b))
+    assert r.status_code == 200 and iid not in r.text
+
+
+def probe_create_integration(client: TestClient, p: Pair) -> None:
+    r = client.post(
+        "/api/v1/integrations",
+        headers=bearer(p.token_b),
+        json={"engine": "nuclei", "name": "B Nuclei"},
+    )
+    assert r.status_code == 201
+    assert "B Nuclei" not in client.get("/api/v1/integrations", headers=bearer(p.token_a)).text
+
+
+def probe_get_integration(client: TestClient, p: Pair) -> None:
+    iid = _a_integration(client, p)
+    assert client.get(f"/api/v1/integrations/{iid}", headers=bearer(p.token_b)).status_code == 404
+
+
+def probe_patch_integration(client: TestClient, p: Pair) -> None:
+    iid = _a_integration(client, p)
+    r = client.patch(
+        f"/api/v1/integrations/{iid}", headers=bearer(p.token_b), json={"name": "hijack"}
+    )
+    assert r.status_code == 404
+
+
+def probe_delete_integration(client: TestClient, p: Pair) -> None:
+    iid = _a_integration(client, p)
+    assert (
+        client.delete(f"/api/v1/integrations/{iid}", headers=bearer(p.token_b)).status_code == 404
+    )
+
+
+def probe_health_integration(client: TestClient, p: Pair) -> None:
+    iid = _a_integration(client, p)
+    assert (
+        client.post(f"/api/v1/integrations/{iid}/health", headers=bearer(p.token_b)).status_code
+        == 404
+    )
+
+
+def probe_run_integration(client: TestClient, p: Pair) -> None:
+    iid = _a_integration(client, p)
+    d = a_data(client, p)
+    r = client.post(
+        f"/api/v1/integrations/{iid}/run",
+        headers=bearer(p.token_b),
+        json={"asset_ids": [d.asset]},
+    )
+    assert r.status_code == 404
+
+
+def probe_import_integration(client: TestClient, p: Pair) -> None:
+    iid = _a_integration(client, p)
+    d = a_data(client, p)
+    r = client.post(
+        f"/api/v1/integrations/{iid}/import",
+        headers=bearer(p.token_b),
+        json={"asset_ids": [d.asset], "format": "nuclei_jsonl", "content": "{}"},
+    )
+    assert r.status_code == 404
+
+
+def probe_push_defectdojo(client: TestClient, p: Pair) -> None:
+    iid = _a_integration(client, p)
+    r = client.post(f"/api/v1/integrations/{iid}/push-defectdojo", headers=bearer(p.token_b))
+    assert r.status_code == 404
+
+
+def probe_list_profiles(client: TestClient, p: Pair) -> None:
+    pid = _a_profile(client, p)
+    r = client.get("/api/v1/scan-profiles", headers=bearer(p.token_b))
+    assert r.status_code == 200 and pid not in r.text
+
+
+def probe_create_profile(client: TestClient, p: Pair) -> None:
+    r = client.post(
+        "/api/v1/scan-profiles",
+        headers=bearer(p.token_b),
+        json={"name": "B Profile", "engine": "builtin"},
+    )
+    assert r.status_code == 201
+    assert "B Profile" not in client.get("/api/v1/scan-profiles", headers=bearer(p.token_a)).text
+
+
+def probe_patch_profile(client: TestClient, p: Pair) -> None:
+    pid = _a_profile(client, p)
+    r = client.patch(
+        f"/api/v1/scan-profiles/{pid}", headers=bearer(p.token_b), json={"name": "hijack"}
+    )
+    assert r.status_code == 404
+
+
+def probe_delete_profile(client: TestClient, p: Pair) -> None:
+    pid = _a_profile(client, p)
+    assert (
+        client.delete(f"/api/v1/scan-profiles/{pid}", headers=bearer(p.token_b)).status_code == 404
+    )
+
+
+def probe_list_schedules(client: TestClient, p: Pair) -> None:
+    sid = _a_schedule(client, p)
+    r = client.get("/api/v1/scan-schedules", headers=bearer(p.token_b))
+    assert r.status_code == 200 and sid not in r.text
+
+
+def probe_create_schedule(client: TestClient, p: Pair) -> None:
+    d = a_data(client, p)
+    r = client.post(
+        "/api/v1/scan-schedules",
+        headers=bearer(p.token_b),
+        json={"name": "B", "asset_ids": [d.asset], "cron_expression": "0 2 * * 1"},
+    )
+    assert r.status_code == 404
+
+
+def probe_patch_schedule(client: TestClient, p: Pair) -> None:
+    sid = _a_schedule(client, p)
+    r = client.patch(
+        f"/api/v1/scan-schedules/{sid}", headers=bearer(p.token_b), json={"enabled": False}
+    )
+    assert r.status_code == 404
+
+
+def probe_delete_schedule(client: TestClient, p: Pair) -> None:
+    sid = _a_schedule(client, p)
+    assert (
+        client.delete(f"/api/v1/scan-schedules/{sid}", headers=bearer(p.token_b)).status_code == 404
+    )
+
+
+def probe_compliance_summary(client: TestClient, p: Pair) -> None:
+    _a_assessment(client, p)
+    r = client.get("/api/v1/compliance/summary", headers=bearer(p.token_b))
+    assert r.status_code == 200 and r.json()["total_assessments"] == 0
+
+
+def probe_compliance_list(client: TestClient, p: Pair) -> None:
+    aid = _a_assessment(client, p)
+    r = client.get("/api/v1/compliance/assessments", headers=bearer(p.token_b))
+    assert r.status_code == 200 and aid not in r.text
+
+
+def probe_compliance_get(client: TestClient, p: Pair) -> None:
+    aid = _a_assessment(client, p)
+    assert (
+        client.get(f"/api/v1/compliance/assessments/{aid}", headers=bearer(p.token_b)).status_code
+        == 404
+    )
+
+
+def probe_compliance_import(client: TestClient, p: Pair) -> None:
+    d = a_data(client, p)
+    arf = '<?xml version="1.0"?><Benchmark><title>B</title><TestResult/></Benchmark>'
+    r = client.post(
+        "/api/v1/compliance/import-arf",
+        headers=bearer(p.token_b),
+        json={"asset_id": d.asset, "target_host": "10.9.0.5", "arf_xml": arf},
+    )
+    assert r.status_code == 404
+
+
+def probe_list_reports(client: TestClient, p: Pair) -> None:
+    rid = _a_report(client, p)
+    r = client.get("/api/v1/reports", headers=bearer(p.token_b))
+    assert r.status_code == 200 and rid not in r.text
+
+
+def probe_create_report(client: TestClient, p: Pair) -> None:
+    r = client.post(
+        "/api/v1/reports",
+        headers=bearer(p.token_b),
+        json={"report_type": "executive_summary", "title": "B Report"},
+    )
+    assert r.status_code == 201
+    assert "B Report" not in client.get("/api/v1/reports", headers=bearer(p.token_a)).text
+
+
+def probe_get_report(client: TestClient, p: Pair) -> None:
+    rid = _a_report(client, p)
+    assert client.get(f"/api/v1/reports/{rid}", headers=bearer(p.token_b)).status_code == 404
+
+
+def probe_export_report(client: TestClient, p: Pair) -> None:
+    rid = _a_report(client, p)
+    assert (
+        client.get(
+            f"/api/v1/reports/{rid}/export?format=pdf", headers=bearer(p.token_b)
+        ).status_code
+        == 404
+    )
+
+
+def probe_compare_scans(client: TestClient, p: Pair) -> None:
+    fake = "00000000-0000-0000-0000-000000000000"
+    assert (
+        client.get(f"/api/v1/scans/{fake}/compare/{fake}", headers=bearer(p.token_b)).status_code
+        == 404
+    )
+
+
+M9_PROBES: dict[tuple[str, str], Callable[[TestClient, Pair], None]] = {
+    ("GET", "/api/v1/integrations/catalog"): probe_catalog,
+    ("GET", "/api/v1/integrations"): probe_list_integrations,
+    ("POST", "/api/v1/integrations"): probe_create_integration,
+    ("GET", "/api/v1/integrations/{integration_id}"): probe_get_integration,
+    ("PATCH", "/api/v1/integrations/{integration_id}"): probe_patch_integration,
+    ("DELETE", "/api/v1/integrations/{integration_id}"): probe_delete_integration,
+    ("POST", "/api/v1/integrations/{integration_id}/health"): probe_health_integration,
+    ("POST", "/api/v1/integrations/{integration_id}/run"): probe_run_integration,
+    ("POST", "/api/v1/integrations/{integration_id}/import"): probe_import_integration,
+    ("POST", "/api/v1/integrations/{integration_id}/push-defectdojo"): probe_push_defectdojo,
+    ("GET", "/api/v1/scan-profiles"): probe_list_profiles,
+    ("POST", "/api/v1/scan-profiles"): probe_create_profile,
+    ("PATCH", "/api/v1/scan-profiles/{profile_id}"): probe_patch_profile,
+    ("DELETE", "/api/v1/scan-profiles/{profile_id}"): probe_delete_profile,
+    ("GET", "/api/v1/scan-schedules"): probe_list_schedules,
+    ("POST", "/api/v1/scan-schedules"): probe_create_schedule,
+    ("PATCH", "/api/v1/scan-schedules/{schedule_id}"): probe_patch_schedule,
+    ("DELETE", "/api/v1/scan-schedules/{schedule_id}"): probe_delete_schedule,
+    ("GET", "/api/v1/compliance/summary"): probe_compliance_summary,
+    ("GET", "/api/v1/compliance/assessments"): probe_compliance_list,
+    ("GET", "/api/v1/compliance/assessments/{assessment_id}"): probe_compliance_get,
+    ("POST", "/api/v1/compliance/import-arf"): probe_compliance_import,
+    ("GET", "/api/v1/reports"): probe_list_reports,
+    ("POST", "/api/v1/reports"): probe_create_report,
+    ("GET", "/api/v1/reports/{report_id}"): probe_get_report,
+    ("GET", "/api/v1/reports/{report_id}/export"): probe_export_report,
+    ("GET", "/api/v1/scans/{scan_id}/compare/{other_scan_id}"): probe_compare_scans,
+}
+
 PROBES: dict[tuple[str, str], Callable[[TestClient, Pair], None]] = {
     ("GET", "/api/v1/auth/session"): probe_session,
     ("POST", "/api/v1/auth/logout"): probe_logout,
@@ -563,6 +871,7 @@ PROBES: dict[tuple[str, str], Callable[[TestClient, Pair], None]] = {
     **M4_PROBES,
     **M5_PROBES,
     **M7_PROBES,
+    **M9_PROBES,
 }
 
 

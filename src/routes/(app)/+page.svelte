@@ -96,6 +96,14 @@
 					Confidence: {s.by_confidence.confirmed ?? 0} confirmed · {s.by_confidence.probable ?? 0} probable
 					· {s.by_confidence.potential ?? 0} potential (version match only)
 				</p>
+				{#if s.by_engine && Object.keys(s.by_engine).length > 0}
+					<p class="mt-2 border-t border-slate-100 pt-2 text-xs text-slate-500">
+						By engine:
+						{#each Object.entries(s.by_engine) as [eng, cnt], i (eng)}
+							{i > 0 ? ' · ' : ''}<span class="uppercase">{eng}</span>: {cnt}
+						{/each}
+					</p>
+				{/if}
 			</section>
 
 			<section
@@ -260,6 +268,40 @@
 					</dd>
 				</div>
 			{/each}
+			{#each data.integrations ?? [] as eng (eng.id)}
+				<div class="flex items-center justify-between px-4 py-2.5">
+					<dt class="text-slate-500">Engine: {eng.name} ({eng.engine.toUpperCase()})</dt>
+					<dd class="flex items-center gap-1.5 text-xs capitalize">
+						<span
+							aria-hidden="true"
+							class={[
+								'size-2 rounded-full',
+								eng.health_status === 'healthy'
+									? 'bg-emerald-600'
+									: eng.health_status === 'degraded'
+										? 'bg-amber-500'
+										: eng.health_status === 'unreachable'
+											? 'bg-red-600'
+											: 'bg-slate-300'
+							]}
+						></span>
+						{eng.health_status}
+						{#if eng.detected_version}<span class="text-slate-500">· {eng.detected_version}</span
+							>{/if}
+					</dd>
+				</div>
+			{/each}
+			{#if data.compliance && data.compliance.total_assessments > 0}
+				<div class="flex items-center justify-between px-4 py-2.5">
+					<dt class="text-slate-500">Compliance checks</dt>
+					<dd class="text-xs tabular-nums">
+						{data.compliance.passed_controls} passed · {data.compliance.failed_controls} failed
+						{#if data.compliance.overall_pass_rate_percent !== null}
+							({data.compliance.overall_pass_rate_percent}%)
+						{/if}
+					</dd>
+				</div>
+			{/if}
 		</dl>
 		<p class="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
 			Checked <time datetime={data.checkedAt}>{fmt(data.checkedAt)}</time> · session expires

@@ -1,0 +1,50 @@
+# Optional Docker Compose overlay for external open-source scanning & compliance engines.
+# Usage (from repository root):
+#   docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.engines.yaml --profile openvas up -d
+#   docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.engines.yaml --profile nuclei up -d
+#   docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.engines.yaml --profile defectdojo up -d
+#
+# All published ports bind strictly to 127.0.0.1. Only scan explicitly authorized targets.
+
+services:
+  # Priority 1: Greenbone OpenVAS / GVM (Community Edition)
+  # Official guide: https://greenbone.github.io/docs/latest/22.4/container/
+  openvas-gvm:
+    profiles: [openvas]
+    image: registry.community.greenbone.net/community/gvmd:stable
+    restart: unless-stopped
+    networks: [default, lab]
+
+  # Priority 2: Wazuh Manager (Official repository: https://github.com/wazuh/wazuh)
+  wazuh-manager:
+    profiles: [wazuh]
+    image: wazuh/wazuh-manager:4.9.2
+    ports:
+      - 127.0.0.1:55000:55000
+    restart: unless-stopped
+    networks: [default, lab]
+
+  # Priority 3: OpenSCAP scanner container (Official repository: https://github.com/OpenSCAP/openscap)
+  openscap-runner:
+    profiles: [openscap]
+    image: registry.access.redhat.com/ubi9/ubi:latest
+    command: ['sleep', 'infinity']
+    networks: [default, lab]
+
+  # Priority 4: ProjectDiscovery Nuclei (Official repository: https://github.com/projectdiscovery/nuclei)
+  nuclei-runner:
+    profiles: [nuclei]
+    image: projectdiscovery/nuclei:latest
+    entrypoint: ['sleep', 'infinity']
+    networks: [default, lab]
+
+  # Priority 5: DefectDojo (Official repository: https://github.com/DefectDojo/django-DefectDojo)
+  defectdojo:
+    profiles: [defectdojo]
+    image: defectdojo/defectdojo-django:latest
+    ports:
+      - 127.0.0.1:8085:8080
+    environment:
+      DD_ALLOWED_HOSTS: 'localhost,127.0.0.1,defectdojo'
+    restart: unless-stopped
+    networks: [default]

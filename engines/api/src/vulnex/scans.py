@@ -331,6 +331,66 @@ def cancel_scan(scan_id: uuid.UUID, request: Request, principal: Runner) -> Scan
         return _one(conn, scan_id)
 
 
+@router.get("/{scan_id}/compare/{other_scan_id}")
+def compare_scans(
+    scan_id: uuid.UUID,
+    other_scan_id: uuid.UUID,
+    request: Request,
+    principal: Reader,
+) -> dict[str, Any]:
+    """Compare two scans in the same tenant (newly detected, resolved, and persistent findings)."""
+    with tenant_tx(engine_of(request), principal) as conn:
+        base_scan = _one(conn, scan_id)
+        target_scan = _one(conn, other_scan_id)
+
+        def _scan_findings(sid: uuid.UUID) -> dict[str, dict[str, Any]]:
+            rows = (
+                conn.execute(
+                    text(
+                        "SELECT DISTINCT f.id, f.dedupe_key, f.title, f.severity, f.risk_score, "
+                        "f.status, f.source_engine, a.target AS asset_target "
+                        "FROM app.finding_event e "
+                        "JOIN app.finding f ON f.tenant_id = e.tenant_id AND f.id = e.finding_id "
+                        "JOIN app.asset a ON a.tenant_id = f.tenant_id AND a.id = f.asset_id "
+                        "WHERE e.tenant_id = app.current_tenant() AND e.scan_id = :sid"
+                    ),
+                    {"sid": sid},
+                )
+                .mappings()
+                .all()
+            )
+            return {
+                str(r["dedupe_key"]): {
+                    "id": str(r["id"]),
+                    "title": r["title"],
+                    "severity": r["severity"],
+                    "risk_score": int(r["risk_score"]),
+                    "status": r["status"],
+                    "source_engine": r["source_engine"],
+                    "asset_target": r["asset_target"],
+                }
+                for r in rows
+            }
+
+        f_a = _scan_findings(scan_id)
+        f_b = _scan_findings(other_scan_id)
+        keys_a, keys_b = set(f_a), set(f_b)
+        return {
+            "baseline_scan_id": str(base_scan.id),
+            "comparison_scan_id": str(target_scan.id),
+            "baseline_created_at": base_scan.created_at.isoformat(),
+            "comparison_created_at": target_scan.created_at.isoformat(),
+            "new_findings": [f_b[k] for k in sorted(keys_b - keys_a)],
+            "resolved_or_absent": [f_a[k] for k in sorted(keys_a - keys_b)],
+            "persistent_findings": [f_b[k] for k in sorted(keys_a & keys_b)],
+            "counts": {
+                "new": len(keys_b - keys_a),
+                "resolved_or_absent": len(keys_a - keys_b),
+                "persistent": len(keys_a & keys_b),
+            },
+        }
+
+
 class ScanPayload(BaseModel):
     """The job payload the worker API turns into a signed scope lease."""
 

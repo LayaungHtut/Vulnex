@@ -38,6 +38,16 @@ class Settings(BaseSettings):
     # Worker API only (vulnex.worker_api): directory holding worker-ca.* and scope-signing.key.
     worker_pki_dir: Path | None = None
 
+    # Secret used to derive the AES-256-GCM key for encrypting stored scanner credentials at rest.
+    # Set VULNEX_CREDENTIALS_KEY in production (e.g. `openssl rand -hex 32`).
+    credentials_key: SecretStr | None = None
+
     @property
     def trusted_proxy_networks(self) -> list[IPv4Network | IPv6Network]:
         return [ip_network(n.strip()) for n in self.trusted_proxies.split(",") if n.strip()]
+
+    @property
+    def credentials_secret(self) -> str:
+        if self.credentials_key is not None:
+            return self.credentials_key.get_secret_value()
+        return self.database_url.get_secret_value()

@@ -32,6 +32,14 @@ class Permission(StrEnum):
     FINDINGS_TRIAGE = "findings.triage"  # status, assignment, due dates, false positives
     FINDINGS_ACCEPT = "findings.accept"  # approve risk acceptance (PRD §10)
     INTEL_READ = "intel.read"
+    INTEGRATIONS_READ = "integrations.read"
+    INTEGRATIONS_MANAGE = "integrations.manage"
+    COMPLIANCE_READ = "compliance.read"
+    COMPLIANCE_RUN = "compliance.run"
+    REPORTS_READ = "reports.read"
+    REPORTS_CREATE = "reports.create"
+    SCHEDULES_READ = "schedules.read"
+    SCHEDULES_MANAGE = "schedules.manage"
 
 
 _EVERYONE = {Permission.ORGANIZATION_READ, Permission.INTEL_READ}
@@ -53,12 +61,27 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.FINDINGS_READ,
             Permission.FINDINGS_WORK,
             Permission.FINDINGS_TRIAGE,
+            Permission.INTEGRATIONS_READ,
+            Permission.COMPLIANCE_READ,
+            Permission.COMPLIANCE_RUN,
+            Permission.REPORTS_READ,
+            Permission.REPORTS_CREATE,
+            Permission.SCHEDULES_READ,
+            Permission.SCHEDULES_MANAGE,
         }
     ),
     # Remediation contributors see and work only the findings assigned to them (PRD §10).
     Role.REMEDIATION_CONTRIBUTOR: frozenset(_EVERYONE | {Permission.FINDINGS_WORK}),
     Role.VIEWER: frozenset(
-        _EVERYONE | {Permission.ASSETS_READ, Permission.SCANS_READ, Permission.FINDINGS_READ}
+        _EVERYONE
+        | {
+            Permission.ASSETS_READ,
+            Permission.SCANS_READ,
+            Permission.FINDINGS_READ,
+            Permission.COMPLIANCE_READ,
+            Permission.REPORTS_READ,
+            Permission.SCHEDULES_READ,
+        }
     ),
 }
 

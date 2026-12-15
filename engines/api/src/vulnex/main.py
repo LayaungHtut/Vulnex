@@ -19,12 +19,17 @@ from vulnex import (
     assets,
     audit,
     auth,
+    compliance,
     findings,
+    integrations,
     intel,
     inventory,
     logs,
     members,
+    profiles,
+    reports,
     scans,
+    schedules,
     scope,
     workers,
 )
@@ -70,7 +75,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.engine = engine
     app.state.settings = settings
-    for module in (auth, members, audit, scope, assets, workers, scans, inventory, findings, intel):
+    for module in (
+        auth,
+        members,
+        audit,
+        scope,
+        assets,
+        workers,
+        scans,
+        inventory,
+        findings,
+        intel,
+        integrations,
+        profiles,
+        schedules,
+        compliance,
+        reports,
+    ):
         app.include_router(module.router)
     install_common(app, engine)
     return app

@@ -606,7 +606,22 @@ def summary(request: Request, principal: Viewer) -> dict[str, Any]:
             "by_band": grouped("f.risk_band"),
             "by_confidence": grouped("f.confidence"),
             "by_status": grouped("f.status", ""),
+            "by_engine": grouped("f.source_engine"),
         }
+        totals = (
+            conn.execute(
+                text(
+                    "SELECT count(DISTINCT f.asset_id) AS assets_assessed, "
+                    "count(*) FILTER (WHERE f.reopen_count > 0) AS reopened_total, "
+                    "count(*) FILTER (WHERE f.status = 'resolved') AS resolved_total "
+                    + _FROM
+                    + where
+                ),
+                params,
+            )
+            .mappings()
+            .one()
+        )
         one = (
             conn.execute(
                 text(
@@ -677,6 +692,9 @@ def summary(request: Request, principal: Viewer) -> dict[str, Any]:
         "unassigned": int(one["unassigned"]),
         "not_observed": int(one["not_observed"]),
         "active": int(one["active"]),
+        "resolved_total": int(totals["resolved_total"]),
+        "reopened_total": int(totals["reopened_total"]),
+        "assets_assessed": int(totals["assets_assessed"]),
         "mean_age_days": round(float(one["mean_age"]), 1),
         "opened_30d": int(flow["opened_30d"]),
         "resolved_30d": int(flow["resolved_30d"]),
