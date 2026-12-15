@@ -150,7 +150,7 @@ class ImportScannerOutputOut(BaseModel):
     compliance_assessment_id: uuid.UUID | None = None
 
 
-def _row_to_out(r: Mapping[str, Any]) -> IntegrationOut:
+def _row_to_out(r: Mapping[Any, Any]) -> IntegrationOut:
     return IntegrationOut(
         id=r["id"],
         engine=r["engine"],
@@ -173,7 +173,7 @@ def _row_to_out(r: Mapping[str, Any]) -> IntegrationOut:
     )
 
 
-def _fetch_row(conn: Connection, integration_id: uuid.UUID) -> Mapping[str, Any]:
+def _fetch_row(conn: Connection, integration_id: uuid.UUID) -> Mapping[Any, Any]:
     row = (
         conn.execute(
             text(
@@ -190,7 +190,7 @@ def _fetch_row(conn: Connection, integration_id: uuid.UUID) -> Mapping[str, Any]
     return row
 
 
-def _to_engine_config(row: Mapping[str, Any], aes_key: bytes) -> EngineConfig:
+def _to_engine_config(row: Mapping[Any, Any], aes_key: bytes) -> EngineConfig:
     creds: dict[str, Any] = {}
     if row["credentials_ciphertext"] is not None:
         try:

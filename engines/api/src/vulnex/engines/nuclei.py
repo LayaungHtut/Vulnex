@@ -112,10 +112,10 @@ def parse_nuclei_jsonl(
         if not isinstance(rec, dict):
             continue
 
-        info = rec.get("info") if isinstance(rec.get("info"), dict) else {}
-        classification = (
-            info.get("classification") if isinstance(info.get("classification"), dict) else {}
-        )
+        raw_info = rec.get("info")
+        info: dict[str, Any] = raw_info if isinstance(raw_info, dict) else {}
+        raw_cls = info.get("classification")
+        classification: dict[str, Any] = raw_cls if isinstance(raw_cls, dict) else {}
         template_id = str(rec.get("template-id") or rec.get("templateID") or "unknown").strip()
         host, port = _extract_host_and_port(rec)
         ip = str(rec.get("ip") or "").strip() or None

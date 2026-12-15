@@ -155,7 +155,7 @@ def compliance_summary(request: Request, principal: Reader) -> ComplianceSummary
         ev = b["passed"] + b["failed"]
         fw_list.append(
             FrameworkPosture(
-                framework=fw,  # type: ignore[arg-type]
+                framework=fw,
                 assessments=b["assessments"],
                 passed=b["passed"],
                 failed=b["failed"],
