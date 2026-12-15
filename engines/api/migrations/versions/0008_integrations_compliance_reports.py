@@ -60,7 +60,7 @@ def upgrade() -> None:
           last_health_check_at timestamptz,
           last_health_error text CHECK (length(last_health_error) <= 1000),
           last_sync_at timestamptz,
-          created_by uuid REFERENCES auth.account (id),
+          created_by uuid,
           created_at timestamptz NOT NULL DEFAULT now(),
           updated_at timestamptz NOT NULL DEFAULT now(),
           UNIQUE (tenant_id, id),
@@ -87,7 +87,7 @@ def upgrade() -> None:
           timeout_seconds integer NOT NULL DEFAULT 1800
             CHECK (timeout_seconds BETWEEN 30 AND 86400),
           is_default boolean NOT NULL DEFAULT false,
-          created_by uuid REFERENCES auth.account (id),
+          created_by uuid,
           created_at timestamptz NOT NULL DEFAULT now(),
           updated_at timestamptz NOT NULL DEFAULT now(),
           UNIQUE (tenant_id, id),
@@ -115,7 +115,7 @@ def upgrade() -> None:
           last_run_at timestamptz,
           last_scan_id uuid,
           last_error text CHECK (length(last_error) <= 1000),
-          created_by uuid REFERENCES auth.account (id),
+          created_by uuid,
           created_at timestamptz NOT NULL DEFAULT now(),
           updated_at timestamptz NOT NULL DEFAULT now(),
           UNIQUE (tenant_id, id),
@@ -204,7 +204,7 @@ def upgrade() -> None:
           engine_version text CHECK (length(engine_version) <= 120),
           raw_summary jsonb NOT NULL DEFAULT '{}',
           assessed_at timestamptz NOT NULL DEFAULT now(),
-          created_by uuid REFERENCES auth.account (id),
+          created_by uuid,
           created_at timestamptz NOT NULL DEFAULT now(),
           UNIQUE (tenant_id, id),
           FOREIGN KEY (tenant_id, asset_id)
@@ -265,7 +265,7 @@ def upgrade() -> None:
           parameters jsonb NOT NULL DEFAULT '{}',
           summary jsonb NOT NULL DEFAULT '{}',
           payload jsonb NOT NULL DEFAULT '{}',
-          created_by uuid REFERENCES auth.account (id),
+          created_by uuid,
           created_at timestamptz NOT NULL DEFAULT now(),
           UNIQUE (tenant_id, id)
         )
